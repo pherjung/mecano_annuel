@@ -115,15 +115,6 @@ def newest_month(con, date, u_name):
             AND Leave.inserted_at = (SELECT MAX(Leave.inserted_at) FROM Leave)
         """
     df = pd.read_sql(query, con, parse_dates=month_txt)
-    # Doesn't work because of Excel
-    #sum_leave['values'] = sum_leave.apply(values, axis=1)
-    # sum_leave.drop(columns=column, inplace=True)
-    sum_leave = df.groupby('name').size()
-    sum_leave = sum_leave.reset_index()
-    sum_leave = DF_LEAVES.merge(sum_leave, how='outer')
-    #sum_leave.drop(columns='leaves', inplace=True)
-    sum_leave.drop(columns='name', inplace=True)
-    sum_leave.rename(columns={0: 'name'}, inplace=True)
     date_idx = pd.date_range(start=date, end=end, freq='D')
     date_idx = pd.Series(date_idx, name=month_txt)
     weekends = date_idx.dt.weekday.isin([5, 6])
@@ -137,7 +128,6 @@ def newest_month(con, date, u_name):
         full_df = pd.concat([full_df, rows])
 
     full_df[month_txt] = full_df[month_txt].dt.strftime('%d')
-    full_df = pd.concat([full_df, sum_leave])
     full_df.reset_index(drop=True, inplace=True)
     return full_df
 
