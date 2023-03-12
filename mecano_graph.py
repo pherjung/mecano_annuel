@@ -268,15 +268,15 @@ def to_excel(u_name, path, con, psn):
     else:
         psn_filename = None
 
-    query = f"""SELECT first_name, first_name, last_name,
-    u_name, Group_name.name AS mecano_group,
-    Group_name.leaves, Depot.name AS Depot
+    query = f"""SELECT first_name as Prénom, last_name as Nom,
+    u_name as U, Group_name.name AS Groupe,
+    Group_name.leaves AS Congé, Depot.name AS Dépôt
     FROM Mecano
     JOIN Depot ON Group_name.depot_id = Depot.id
     JOIN Group_name on Mecano.group_name_id = Group_name.id
     WHERE u_name='{u_name}'"""
     header = pd.read_sql(query, con)
-    header[date] = date.year
+    header['Généré :'] = date.strftime('%d.%m.%Y')
     if psn_filename and psn:
         fiori = pdf_parser.extract_raw_text(psn_filename)
         start_PSN, end_PSN = pdf_parser.date_range(fiori)
