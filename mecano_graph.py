@@ -2,7 +2,11 @@ import os
 import sys
 import re
 import sqlite3
+from openpyxl import load_workbook
+from openpyxl.styles import Color, Fill
+from openpyxl.styles.colors import RGB
 import calendar
+import pdf_parser
 import PySimpleGUI as sg
 from datetime import datetime, timedelta
 import xlwings as xw
@@ -92,35 +96,54 @@ def retrieve_u():
     return u_names
 
 
-def newest_month(con, date, u_name):
+def psn_u_filename(u_name):
+    """
+    Pick up the right Fiori PDF
+    :option u_name: username
+    :type u_name: str
+    return full path to the PDF file
+    """
+    pdf = sg.popup_get_file(f"Sélectionnez le PDF pour {u_name} (facultatif)")
+    return pdf
+
+
+def newest_month(con, date, u_name, fiori):
     """
     Return newest data for a given month
     :option con: SQLite3 Connection
     :option date: datetime
     :option u_name: str
+    :option new_fiori: DataFrame with corrected values
+    :type new_fiori: DataFrame
     """
     last_day = calendar.monthrange(date.year, date.month)
     end = date.replace(day=last_day[1])
     month_txt = date.strftime('%B')
     column = MONTH_COLUMN[month_txt]
-    # Doesn't work because of Excel
-    #sum_leave = DF_LEAVES.rename(columns={'name': column})
-    sum_leave = DF_LEAVES.rename(columns={'name': 'leaves'})
     query = f"""SELECT Leave.date AS '{month_txt}', Leave.name AS name
         FROM Leave
         JOIN Mecano ON Leave.mecano_id = Mecano.id
-        WHERE Mecano.u_name = '{u_name}'
-            AND Leave.date >= '{date.strftime('%Y-%m-%d')}'
+        WHERE Mecano.u_name = :u_name
+            AND Leave.date >= :date.strftime('%Y-%m-%d')}'
             AND Leave.date <= '{end.strftime('%Y-%m-%d')}'
             AND Leave.inserted_at = (SELECT MAX(Leave.inserted_at) FROM Leave)
         """
-    df = pd.read_sql(query, con, parse_dates=month_txt)
+    params = {'u_name': u_name,
+              'start_date': date,
+              'end_date': end}
+    df = pd.read_sql(query, con, parse_dates=month_txt, params=params)
     date_idx = pd.date_range(start=date, end=end, freq='D')
     date_idx = pd.Series(date_idx, name=month_txt)
     weekends = date_idx.dt.weekday.isin([5, 6])
     weekends.name = 'weekend'
     date_idx = pd.concat([date_idx, weekends], axis=1)
     full_df = pd.merge(date_idx, df, how='left')
+    # Replace old data from DB with correct one from PSN
+    right = fiori[(fiori.index >= date) & (fiori.index <= end)]
+    right.reset_index(inplace=True)
+    if len(right):
+        full_df['name'] = right[1]
+
     # Add empty values to align all sum
     if end.day < 31:
         last = date_idx[month_txt].iloc[-1].day
@@ -142,17 +165,22 @@ def colorize_weekend(dataframe, sheet):
     month = MONTH_COLUMN[month_name]
     index = dataframe.loc[dataframe['weekend'] == True].index.to_list()
     for i in index:
-        sheet.range(f'{month}{i+3}').color = (255, 254, 158)
+        breakpoint()
+        #sheet.range(f'{month}{i+3}').color = (255, 254, 158)
+        sheet[f"{month}{i+3}"].fill = Fill(fill_type="solid")
 
 
-def together(u_name, con, year):
+def together(u_name, con, year, fiori):
     """
     Concatenate all dataframe together
     :option u_name: str
     :option con:
     :option year: int
+    :option fiori: DataFrame with all data from fiori
+    :type fiori: DataFrame
+    return a list with DataFrame
     """
-    all_df = [newest_month(con, datetime(year, i, 1), u_name) for i in range(1, 13)]
+    all_df = [newest_month(con, datetime(year, i, 1), u_name, fiori) for i in range(1, 13)]
     return all_df
 
 
@@ -177,21 +205,32 @@ def add_border(sheet):
     :type sheet: xlwings.main.Sheet object
     """
     for i in MONTH_COLUMN.values():
-        sheet.range(f'{i}2:{i}33').api.Borders(xw.constants.BordersIndex.xlEdgeRight).Weight = 2
+        # sheet.range(f'{i}2:{i}33').api.Borders(xw.constants.BordersIndex.xlEdgeRight).Weight = 2
+        sheet.range(f'{i}2:{i}33').border(right=Side(border_style='medium'))
 
 
-def stripe_past(date, sheet):
+def stripe_past(start_date, end_date, sheet):
     """
     Stripe past month
-    :option date: current date
+    :option start_date: last date from PSN
+    :type start_date: datetime object
+    :option end_date: current date
     :type date: datetime object
     :option sheet: sheet
     :type sheet: xwings.main.Sheet object
     """
-    until_month = MONTH_COLUMN[date.strftime('%B')]
-    position = ord(until_month)-2
-    until = chr(position)
-    sheet.range(f'A2:{until}33').api.Interior.Pattern = xw.constants.Pattern.xlPatternLightUp
+    from_month = MONTH_COLUMN[start_date.strftime('%B')]
+    until_month = MONTH_COLUMN[end_date.strftime('%B')]
+    position_end = ord(until_month)-2
+    until = chr(position_end)
+    if from_month == 'B':
+        start = 'A'
+    else:
+        position_start = ord(from_month)-2
+        start = chr(position_start)
+
+    #sheet.range(f'{start}2:{until}33').api.Interior.Pattern = xw.constants.Pattern.xlPatternLightUp
+    sheet.range(f'{start}2:{until}33').api.Interior.Pattern = 'solid'
 
 
 def calculate_values(sheet):
@@ -202,19 +241,55 @@ def calculate_values(sheet):
     """
     for index, name in enumerate(LEAVES['name']):
         for pos in MONTH_COLUMN.values():
-            sheet.range(f'{pos}{34+index}').formula2 = f'=SUM(LEN({pos}3:{pos}33)-LEN(SUBSTITUTE({pos}3:{pos}33, "{name}", "")))/LEN("{name}")'
+            #sheet.range(f'{pos}{34+index}').formula2 = f'=SUM(LEN({pos}3:{pos}33)-LEN(SUBSTITUTE({pos}3:{pos}33, "{name}", "")))/LEN("{name}")'
+            sheet[f'{pos}{34+index}'] = f'=SUM(LEN({pos}3:{pos}33)-LEN(SUBSTITUTE({pos}3:{pos}33, "{name}", "")))/LEN("{name}")'
 
 
-def to_excel(u_name, con):
+def to_excel(u_name, path, con, psn):
+    """
+    Export all data to an excel file
+    :option u_name: username
+    :type u_name: str
+    :option path: Full path where to store the file
+    :type path: str
+    :option con: sqlite3 connection
+    :option PSN: Ask for a PSN
+    :type PSN: boolean
+    """
     date = datetime.now()
-    query = f"SELECT first_name, last_name, u_name FROM Mecano WHERE u_name='{u_name}'"
+    if psn:
+        psn_filename = psn_u_filename(u_name)
+    else:
+        psn_filename = None
+
+    query = f"""SELECT first_name, first_name, last_name,
+    u_name, Group_name.name AS mecano_group,
+    Group_name.leaves, Depot.name AS Depot
+    FROM Mecano
+    JOIN Depot ON Group_name.depot_id = Depot.id
+    JOIN Group_name on Mecano.group_name_id = Group_name.id
+    WHERE u_name='{u_name}'"""
     header = pd.read_sql(query, con)
     header[date] = date.year
+    if psn_filename and psn:
+        fiori = pdf_parser.extract_raw_text(psn_filename)
+        start_PSN, end_PSN = pdf_parser.date_range(fiori)
+        fiori = pdf_parser.keep_date(fiori, start_PSN, end_PSN)
+        fiori = pdf_parser.convert_to_pd(fiori)
+        date_range = f"Données PSN du {start_PSN.strftime('%d.%m.%Y')} au {end_PSN.strftime('%d.%m.%Y')}"
+        header['fiori'] = date_range
+    else:
+        end_PSN = date.replace(day=1, month=1)
+        fiori = pd.DataFrame()
+
     file_name = f'{u_name}-{date.month}-{date.year}.xlsx'
-    header.to_excel(file_name, index=False, header=False)
-    all_df = together(u_name, con, date.year)
-    wb = xw.Book(file_name)
-    sheet = wb.sheets.active
+    file_path = os.path.join(path, file_name)
+    header.to_excel(file_path, index=False, header=False)
+    all_df = together(u_name, con, date.year, fiori)
+    #wb = xw.Book(file_path)
+    wb = load_workbook(filename=file_path)
+    #sheet = wb.sheets.active
+    sheet = wb.active
     for df in all_df:
         colorize_weekend(df, sheet)
 
@@ -233,13 +308,15 @@ def to_excel(u_name, con):
     sheet.range('AA34').value = DF_LEAVES['name']
     sheet.range('AA:AA').api.Delete()
     sheet.range('AA34').api.Delete()
-    if date.month > 1:
-        stripe_paste(date, sheet)
+    if date.month > 1 and end_PSN.month+1 != date.month or date.month > 1 and not len(fiori):
+        stripe_past(end_PSN, date, sheet)
 
     add_border(sheet)
-    sheet.autofit()
     calculate_values(sheet)
+    sheet.autofit()
     wb.save()
+    app = xw.apps.active
+    app.quit()
 
 
 if __name__ == '__main__':
@@ -248,4 +325,4 @@ if __name__ == '__main__':
     age_db(db_name)
     values = retrieve_u()
     for i in values:
-        to_excel(i, con)
+        to_excel(i, '.', con, True)
