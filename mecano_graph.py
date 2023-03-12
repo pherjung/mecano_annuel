@@ -6,17 +6,21 @@ import calendar
 import pdf_parser
 import PySimpleGUI as sg
 from datetime import datetime, timedelta
-import xlwings as xw
 import pandas as pd
+from openpyxl import load_workbook
+from openpyxl.styles import Border, Side, PatternFill
+from openpyxl.utils.dataframe import dataframe_to_rows
 
 
 
 LEAVES = {'name': ['RT', 'RTV', 'CT', 'CTV', 'CTS', 'K', 'TZT', '?']}
 DF_LEAVES = pd.DataFrame(LEAVES)
-# One letter ahead because once column A is deleted, everything move to the left
-MONTH_COLUMN = {'January': 'B', 'February': 'D', 'March': 'F', 'April': 'H',
-                'May': 'J', 'June': 'L', 'July': 'N', 'August': 'P',
-                'September': 'R', 'October': 'T', 'November': 'V', 'December': 'X'}
+# Sum start after line 34
+SUM = 34
+PATTERN = PatternFill(fill_type='solid', start_color='00FFFF00', end_color='00FFFF00')
+MONTH_COLUMN = {'January': 'A', 'February': 'C', 'March': 'E', 'April': 'G',
+                'May': 'I', 'June': 'K', 'July': 'M', 'August': 'O',
+                'September': 'Q', 'October': 'S', 'November': 'U', 'December': 'W'}
 
 
 def check_db():
@@ -162,7 +166,8 @@ def colorize_weekend(dataframe, sheet):
     month = MONTH_COLUMN[month_name]
     index = dataframe.loc[dataframe['weekend'] == True].index.to_list()
     for i in index:
-        sheet.range(f'{month}{i+3}').color = (255, 254, 158)
+        rg = sheet[f'{month}{i+4}']
+        rg.fill = PATTERN
 
 
 def together(u_name, con, year, fiori):
@@ -184,13 +189,13 @@ def sum_values(sheet):
     Sum of each leaves
     :option sheet: xlwings.main.Sheet
     """
-    sheet.range('Y1').value = 'Total'
+    sheet['Y1'].value = 'Total'
     for i in range(0, len(DF_LEAVES)):
-        # Sum start from line 34
-        value_range = f'=SUM(B{34+i}:X{34+i})'
-        sheet.range(f'Y{34+i}').value = value_range
+        value_range = f'=SUM(B{SUM+i+1}:X{SUM+i+1})'
+        sheet[f'Y{SUM+i+1}'].value = value_range
 
-    sheet.range('Z1').value = '=SUM(Y34:Y37)'
+    # Keep only CT* and RT*
+    sheet['Y2'].value = f'=SUM(Y{SUM}:Y{SUM+3})'
 
 
 def add_border(sheet):
@@ -199,8 +204,11 @@ def add_border(sheet):
     :option sheet: sheet
     :type sheet: xlwings.main.Sheet object
     """
+    border = Border(right=Side(border_style='thin', color='00000000'))
     for i in MONTH_COLUMN.values():
-        sheet.range(f'{i}2:{i}33').api.Borders(xw.constants.BordersIndex.xlEdgeRight).Weight = 2
+        row = sheet[f'{i}3:{i}{SUM}']
+        for a in row:
+            a[0].border = border
 
 
 def stripe_past(start_date, end_date, sheet):
@@ -213,17 +221,21 @@ def stripe_past(start_date, end_date, sheet):
     :option sheet: sheet
     :type sheet: xwings.main.Sheet object
     """
+    pattern = PatternFill(fill_type='lightUp')
     from_month = MONTH_COLUMN[start_date.strftime('%B')]
     until_month = MONTH_COLUMN[end_date.strftime('%B')]
-    position_end = ord(until_month)-2
+    position_end = ord(until_month)-1
     until = chr(position_end)
-    if from_month == 'B':
+    if from_month == 'A':
         start = 'A'
     else:
-        position_start = ord(from_month)-2
+        position_start = ord(from_month)-1
         start = chr(position_start)
 
-    sheet.range(f'{start}2:{until}33').api.Interior.Pattern = xw.constants.Pattern.xlPatternLightUp
+    striped_range = sheet[f'{start}3:{until}{SUM}']
+    for u in striped_range:
+        for a in u:
+            a.fill = pattern
 
 
 def calculate_values(sheet):
@@ -233,8 +245,10 @@ def calculate_values(sheet):
     :type sheet: xlwings.main.Sheet
     """
     for index, name in enumerate(LEAVES['name']):
-        for pos in MONTH_COLUMN.values():
-            sheet.range(f'{pos}{34+index}').value = f'=COUNTIF({pos}3:{pos}33, "{name}")'
+        for letter in MONTH_COLUMN.values():
+            numb = ord(letter)+1
+            pos = chr(numb)
+            sheet[f'{pos}{SUM+1+index}'].value = f'=COUNTIF({pos}4:{pos}{SUM}'
 
 
 def to_excel(u_name, path, con, psn):
@@ -276,37 +290,40 @@ def to_excel(u_name, path, con, psn):
 
     file_name = f'{u_name}-{date.month}-{date.year}.xlsx'
     file_path = os.path.join(path, file_name)
-    header.to_excel(file_path, index=False, header=False)
-    all_df = together(u_name, con, date.year, fiori)
-    wb = xw.Book(file_path)
-    sheet = wb.sheets.active
+    header.to_excel(file_path, index=False)
+    all_df = together(u_name, con, year, fiori)
+    wb = load_workbook(filename=file_path)
+    sheet = wb.active
+    concated_df = pd.concat(all_df, axis=1)
+    concated_df.drop(columns='weekend', inplace=True)
+    for d in dataframe_to_rows(concated_df, index=False, header=True):
+        sheet.append(d)
+
     for df in all_df:
         colorize_weekend(df, sheet)
 
-    all_df = pd.concat(all_df, axis=1)
-    all_df.drop(columns='weekend', inplace=True)
-    sheet.range('A2').value = all_df
-    sheet.range('A34').value = DF_LEAVES['name']
-    sheet.range('A:A').api.Delete()
-    sheet.range('A34').api.Delete()  # Delete name
+    index = 1
+    for a in dataframe_to_rows(DF_LEAVES, index=False, header=False):
+        value = [a][0][0]
+        sheet[f'A{SUM+index}'].value = value
+        sheet[f'Z{SUM+index}'].value = value
+        index += 1
+
     sum_values(sheet)
-    sheet.range('A34:X34').api.Borders(xw.constants.BordersIndex.xlEdgeTop).Weight = 2
+    array = sheet[f'A{SUM+1}:X{SUM+1}']
+    border = Border(top=Side(border_style='thin', color='00000000'))
+    for e in array[0]:
+        e.border = border
+
     # Freeze
-    active_window = wb.app.api.ActiveWindow
-    active_window.SplitRow = 2
-    active_window.FreezePanes = True
-    sheet.range('AA34').value = DF_LEAVES['name']
-    sheet.range('AA:AA').api.Delete()
-    sheet.range('AA34').api.Delete()
+    freeze = sheet['A4']
+    sheet.freeze_panes = freeze
     if date.month > 1 and end_PSN.month+1 != date.month or date.month > 1 and end_PSN.month == 1:
         stripe_past(end_PSN, date, sheet)
 
     add_border(sheet)
     calculate_values(sheet)
-    sheet.autofit()
-    wb.save()
-    app = xw.apps.active
-    app.quit()
+    wb.save(file_path)
 
 
 if __name__ == '__main__':
