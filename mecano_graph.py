@@ -206,7 +206,9 @@ def add_border(sheet):
     """
     border = Border(right=Side(border_style='thin', color='00000000'))
     for i in MONTH_COLUMN.values():
-        row = sheet[f'{i}3:{i}{SUM}']
+        nb = ord(i)+1
+        pos = chr(nb)
+        row = sheet[f'{pos}3:{pos}{SUM}']
         for a in row:
             a[0].border = border
 
