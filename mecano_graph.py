@@ -139,6 +139,8 @@ def newest_month(con, date, u_name, fiori):
     weekends.name = 'weekend'
     date_idx = pd.concat([date_idx, weekends], axis=1)
     full_df = pd.merge(date_idx, df, how='left')
+    full_df[month_txt] = full_df[month_txt].dt.strftime('%d')
+    full_df[month_txt] = full_df[month_txt].astype(int)
     # Replace old data from DB with correct one from PSN
     right = fiori[(fiori.index >= date) & (fiori.index <= end)]
     right.reset_index(inplace=True)
@@ -151,7 +153,6 @@ def newest_month(con, date, u_name, fiori):
         rows = full_df.reindex(range(last, 31))
         full_df = pd.concat([full_df, rows])
 
-    full_df[month_txt] = full_df[month_txt].dt.strftime('%d')
     full_df.reset_index(drop=True, inplace=True)
     return full_df
 
