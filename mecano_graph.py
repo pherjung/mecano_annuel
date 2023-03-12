@@ -284,9 +284,11 @@ def to_excel(u_name, path, con, psn):
         fiori = pdf_parser.convert_to_pd(fiori)
         date_range = f"Données PSN du {start_PSN.strftime('%d.%m.%Y')} au {end_PSN.strftime('%d.%m.%Y')}"
         header['fiori'] = date_range
+        year = start_PSN.year
     else:
         end_PSN = date.replace(day=1, month=1)
         fiori = pd.DataFrame()
+        year = date.year
 
     l_name = header.iloc[0]['Nom']
     f_name = header.iloc[0]['Prénom']
