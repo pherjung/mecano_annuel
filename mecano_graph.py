@@ -121,7 +121,7 @@ def newest_month(con, date, u_name, fiori):
     end = date.replace(day=last_day[1])
     month_txt = date.strftime('%B')
     column = MONTH_COLUMN[month_txt]
-    query = f"""SELECT Leave.date AS '{month_txt}', Leave.name AS name
+    query = f"""SELECT Leave.date AS {month_txt}, Leave.name AS name
         FROM Leave
         JOIN Mecano ON Leave.mecano_id = Mecano.id
         WHERE Mecano.u_name = :u_name
