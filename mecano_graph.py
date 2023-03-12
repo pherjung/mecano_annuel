@@ -2,9 +2,6 @@ import os
 import sys
 import re
 import sqlite3
-from openpyxl import load_workbook
-from openpyxl.styles import Color, Fill
-from openpyxl.styles.colors import RGB
 import calendar
 import pdf_parser
 import PySimpleGUI as sg
@@ -124,8 +121,8 @@ def newest_month(con, date, u_name, fiori):
         FROM Leave
         JOIN Mecano ON Leave.mecano_id = Mecano.id
         WHERE Mecano.u_name = :u_name
-            AND Leave.date >= :date.strftime('%Y-%m-%d')}'
-            AND Leave.date <= '{end.strftime('%Y-%m-%d')}'
+            AND Leave.date >= :start_date
+            AND Leave.date <= :end_date
             AND Leave.inserted_at = (SELECT MAX(Leave.inserted_at) FROM Leave)
         """
     params = {'u_name': u_name,
@@ -165,9 +162,7 @@ def colorize_weekend(dataframe, sheet):
     month = MONTH_COLUMN[month_name]
     index = dataframe.loc[dataframe['weekend'] == True].index.to_list()
     for i in index:
-        breakpoint()
-        #sheet.range(f'{month}{i+3}').color = (255, 254, 158)
-        sheet[f"{month}{i+3}"].fill = Fill(fill_type="solid")
+        sheet.range(f'{month}{i+3}').color = (255, 254, 158)
 
 
 def together(u_name, con, year, fiori):
@@ -205,8 +200,7 @@ def add_border(sheet):
     :type sheet: xlwings.main.Sheet object
     """
     for i in MONTH_COLUMN.values():
-        # sheet.range(f'{i}2:{i}33').api.Borders(xw.constants.BordersIndex.xlEdgeRight).Weight = 2
-        sheet.range(f'{i}2:{i}33').border(right=Side(border_style='medium'))
+        sheet.range(f'{i}2:{i}33').api.Borders(xw.constants.BordersIndex.xlEdgeRight).Weight = 2
 
 
 def stripe_past(start_date, end_date, sheet):
@@ -229,8 +223,7 @@ def stripe_past(start_date, end_date, sheet):
         position_start = ord(from_month)-2
         start = chr(position_start)
 
-    #sheet.range(f'{start}2:{until}33').api.Interior.Pattern = xw.constants.Pattern.xlPatternLightUp
-    sheet.range(f'{start}2:{until}33').api.Interior.Pattern = 'solid'
+    sheet.range(f'{start}2:{until}33').api.Interior.Pattern = xw.constants.Pattern.xlPatternLightUp
 
 
 def calculate_values(sheet):
@@ -241,8 +234,7 @@ def calculate_values(sheet):
     """
     for index, name in enumerate(LEAVES['name']):
         for pos in MONTH_COLUMN.values():
-            #sheet.range(f'{pos}{34+index}').formula2 = f'=SUM(LEN({pos}3:{pos}33)-LEN(SUBSTITUTE({pos}3:{pos}33, "{name}", "")))/LEN("{name}")'
-            sheet[f'{pos}{34+index}'] = f'=SUM(LEN({pos}3:{pos}33)-LEN(SUBSTITUTE({pos}3:{pos}33, "{name}", "")))/LEN("{name}")'
+            sheet.range(f'{pos}{34+index}').value = f'=COUNTIF({pos}3:{pos}33, "{name}")'
 
 
 def to_excel(u_name, path, con, psn):
@@ -286,10 +278,8 @@ def to_excel(u_name, path, con, psn):
     file_path = os.path.join(path, file_name)
     header.to_excel(file_path, index=False, header=False)
     all_df = together(u_name, con, date.year, fiori)
-    #wb = xw.Book(file_path)
-    wb = load_workbook(filename=file_path)
-    #sheet = wb.sheets.active
-    sheet = wb.active
+    wb = xw.Book(file_path)
+    sheet = wb.sheets.active
     for df in all_df:
         colorize_weekend(df, sheet)
 
@@ -308,7 +298,7 @@ def to_excel(u_name, path, con, psn):
     sheet.range('AA34').value = DF_LEAVES['name']
     sheet.range('AA:AA').api.Delete()
     sheet.range('AA34').api.Delete()
-    if date.month > 1 and end_PSN.month+1 != date.month or date.month > 1 and not len(fiori):
+    if date.month > 1 and end_PSN.month+1 != date.month or date.month > 1 and end_PSN.month == 1:
         stripe_past(end_PSN, date, sheet)
 
     add_border(sheet)
