@@ -79,13 +79,11 @@ def keep_date(text, start_date, end_date):
     filtered = []
     for line in text:
         if (re.match(pattern_date, line)):
-            if len(line) > 30:
-                line = line.replace('Jour de repos', 'RT')
-                line = line.replace('Jour de compensation', 'CT')
-                line = line.replace('Maladie', 'K')
-                line = line.replace('Jour libre temps par', 'TZT')
-                line = line.replace("Comp. CTS", 'CTS')
-            
+            line = line.replace('Jour de repos', 'RT')
+            line = line.replace('Jour de compensation', 'CT')
+            line = line.replace('Maladie', 'K')
+            line = line.replace('Jour libre temps par', 'TZT')
+            line = line.replace("Comp. CTS", 'CTS')
             line = re.sub(pattern_date, start_date.strftime('%Y-%m-%d'), line)
             line = line.split(' ')
             filtered.append(line)
@@ -104,13 +102,15 @@ def convert_to_pd(data):
     :type data: list
     return a DataFrame
     """
-    WEEK = ('Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di')
+    CODE = ('RT', 'CT', 'K', 'TZT', 'CTS')
     df = pd.DataFrame(data)
+    # Keep first 2 rows only
     df = df[[0, 1]]
+    # Use 1st row (date) as index
     df[0] = pd.to_datetime(df[0])
     df.set_index(0, inplace=True)
-    # Remove week name
-    df[1].loc[df[1].isin(WEEK)] = None
+    # Keep only specific values
+    df = df[df.isin(CODE)]
     return df
 
 
