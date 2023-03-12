@@ -250,7 +250,7 @@ def calculate_values(sheet):
         for letter in MONTH_COLUMN.values():
             numb = ord(letter)+1
             pos = chr(numb)
-            sheet[f'{pos}{SUM+1+index}'].value = f'=COUNTIF({pos}4:{pos}{SUM}; "{name}")'
+            sheet[f'{pos}{SUM+1+index}'].value = f'=COUNTIF({pos}4:{pos}{SUM}, "{name}")'
 
 
 def to_excel(u_name, path, con, psn):
