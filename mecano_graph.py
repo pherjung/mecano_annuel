@@ -288,7 +288,9 @@ def to_excel(u_name, path, con, psn):
         end_PSN = date.replace(day=1, month=1)
         fiori = pd.DataFrame()
 
-    file_name = f'{u_name}-{date.month}-{date.year}.xlsx'
+    l_name = header.iloc[0]['Nom']
+    f_name = header.iloc[0]['Prénom']
+    file_name = f'{l_name}_{f_name}-{date.month}-{date.year}.xlsx'
     file_path = os.path.join(path, file_name)
     header.to_excel(file_path, index=False)
     all_df = together(u_name, con, year, fiori)
