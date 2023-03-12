@@ -305,9 +305,6 @@ def to_excel(u_name, path, con, psn):
     for d in dataframe_to_rows(concated_df, index=False, header=True):
         sheet.append(d)
 
-    for df in all_df:
-        colorize_weekend(df, sheet)
-
     index = 1
     for a in dataframe_to_rows(DF_LEAVES, index=False, header=False):
         value = [a][0][0]
@@ -326,6 +323,9 @@ def to_excel(u_name, path, con, psn):
     sheet.freeze_panes = freeze
     if date.month > 1 and end_PSN.month+1 != date.month or date.month > 1 and end_PSN.month == 1:
         stripe_past(end_PSN, date, sheet)
+
+    for df in all_df:
+        colorize_weekend(df, sheet)
 
     add_border(sheet)
     calculate_values(sheet)
