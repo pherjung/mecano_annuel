@@ -196,7 +196,7 @@ def sum_values(sheet):
         sheet[f'Y{SUM+i+1}'].value = value_range
 
     # Keep only CT* and RT*
-    sheet['Y2'].value = f'=SUM(Y{SUM}:Y{SUM+3})'
+    sheet['Y2'].value = f'=SUM(Y{SUM+1}:Y{SUM+4})'
 
 
 def add_border(sheet):
