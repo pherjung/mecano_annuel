@@ -232,9 +232,8 @@ def stripe_past(start_date, end_date, sheet):
     if from_month == 'A':
         start = 'A'
     else:
-        position_start = ord(from_month)-1
+        position_start = ord(from_month)
         start = chr(position_start)
-
     striped_range = sheet[f'{start}3:{until}{SUM}']
     for u in striped_range:
         for a in u:
@@ -286,6 +285,7 @@ def to_excel(u_name, path, con, psn):
         fiori = pdf_parser.keep_date(fiori, start_PSN, end_PSN)
         fiori = pdf_parser.convert_to_pd(fiori)
         date_range = f"Données PSN du {start_PSN.strftime('%d.%m.%Y')} au {end_PSN.strftime('%d.%m.%Y')}"
+        end_PSN = end_PSN + timedelta(days=1)
         header['fiori'] = date_range
         year = start_PSN.year
     else:
@@ -322,7 +322,7 @@ def to_excel(u_name, path, con, psn):
     # Freeze
     freeze = sheet['A4']
     sheet.freeze_panes = freeze
-    if date.month > 1 and end_PSN.month+1 != date.month or date.month > 1 and end_PSN.month == 1:
+    if date.month > 1 and end_PSN.month != date.month or date.month > 1 and end_PSN.month == 1:
         stripe_past(end_PSN, date, sheet)
 
     for df in all_df:
