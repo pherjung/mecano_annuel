@@ -84,9 +84,12 @@ def keep_date(text, start_date, end_date):
             line = line.replace('Maladie', 'K')
             line = line.replace('Jour libre temps par', 'TZT')
             line = line.replace("Comp. CTS", 'CTS')
+            line = line.replace('Vacances', 'F')
             line = re.sub(pattern_date, start_date.strftime('%Y-%m-%d'), line)
             line = line.split(' ')
-            filtered.append(line)
+            data = line[:6]
+            data.extend(line[-3:])
+            filtered.append(data)
             start_date += timedelta(days=1)
 
     if start_date != end_date:
@@ -102,14 +105,36 @@ def convert_to_pd(data):
     :type data: list
     return a DataFrame
     """
-    CODE = ('RT', 'CT', 'K', 'TZT', 'CTS')
+    CODE = ['RT', 'CT', 'TZT', 'CTS', 'K']
+    DAYS = ('Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di')
     df = pd.DataFrame(data)
     # Keep first 2 rows only
-    df = df[[0, 1]]
+    df = df[[0, 1, 7, 8]]
     # Use 1st row (date) as index
     df[0] = pd.to_datetime(df[0])
     df.set_index(0, inplace=True)
+    # Convert Holidays to CT/RT
+    df[(df[1] == 'F') & (df.index.weekday == 5)] = 'CT'
+    df[(df[1] == 'F') & (df.index.weekday == 6)] = 'RT'
+    # Convert false leaves
+    double_leaves = df[(~df[1].isin(CODE[:-1])) & (df[7] == '1') & (df[8] == '1')]
+    dates = double_leaves.index
+    for date in dates:
+        # Various dates in case it's already a leave
+        prev_date = date - timedelta(days=1)
+        prev_date2 = date - timedelta(days=2)
+        next_date = date + timedelta(days=1)
+        next_date2 = date + timedelta(days=2)
+        list_dates = [prev_date, prev_date2, next_date, next_date2]
+        occurrences = df[(df.index.isin(list_dates)) & (df[7] != '1') & (df[8] != '1')]
+        df.loc[df.index == date, [1, 7, 8]] = ['RT', 0, 1]
+        df.loc[df.index == occurrences.iloc[0].name, [1, 7, 8]] = ['CT', 1, 0]
+
     # Keep only specific values
+    df = df[~df.isin(DAYS)]
+    # Rename the remaining values
+    df.loc[(~df[1].isin(CODE[:-1])) & (df[1].notna()) & (df[7] == '1'), 1] = 'RT'
+    df.loc[(~df[1].isin(CODE[:-1])) & (df[1].notna()) & (df[8] == '1'), 1] = 'CT'
     df = df[df.isin(CODE)]
     return df
 
