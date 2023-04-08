@@ -108,20 +108,17 @@ def psn_u_filename(u_name):
     return pdf
 
 
-def newest_month(con, date, u_name, fiori):
+def df_year(con, date, u_name):
     """
-    Return newest data for a given month
+    Return a DataFrame from January to December
     :option con: SQLite3 Connection
-    :option date: datetime
-    :option u_name: str
-    :option new_fiori: DataFrame with corrected values
-    :type new_fiori: DataFrame
+    :option date: datetime with current year
+    :type date: DateTime
+    :option u_name: Username
+    :type u_name: str
     """
-    last_day = calendar.monthrange(date.year, date.month)
-    end = date.replace(day=last_day[1])
-    month_txt = date.strftime('%B')
-    column = MONTH_COLUMN[month_txt]
-    query = f"""SELECT Leave.date AS {month_txt}, Leave.name AS name
+    end = date.replace(month=12, day=31)
+    query = f"""SELECT Leave.date AS date, Leave.name AS name
         FROM Leave
         JOIN Mecano ON Leave.mecano_id = Mecano.id
         WHERE Mecano.u_name = :u_name
@@ -132,17 +129,40 @@ def newest_month(con, date, u_name, fiori):
     params = {'u_name': u_name,
               'start_date': date,
               'end_date': end}
-    df = pd.read_sql(query, con, parse_dates=month_txt, params=params)
-    date_idx = pd.date_range(start=date, end=end, freq='D')
+    df = pd.read_sql(query, con, parse_dates='date', params=params)
+    return df
+
+
+
+def newest_month(df, year, month, fiori):
+    """
+    Return merged DataFrame for a given month
+    :option df: DataFrame fetched from DataBase
+    :type df: DataFrame
+    :option year: current year
+    :type year: int
+    :option month: wished month
+    :type month: int
+    :option new_fiori: DataFrame with corrected values
+    :type new_fiori: DataFrame
+    """
+    last_day = calendar.monthrange(year, month)
+    start = datetime(year, month, 1)
+    end = start.replace(day=last_day[1])
+    month_txt = start.strftime('%B')
+    df_db = df[(df['date'] >= start) & (df['date'] <= end)].copy()
+    df_db.rename(columns={'date': month_txt}, inplace=True)
+    date_idx = pd.date_range(start=start, end=end, freq='D')
     date_idx = pd.Series(date_idx, name=month_txt)
     weekends = date_idx.dt.weekday.isin([5, 6])
     weekends.name = 'weekend'
     date_idx = pd.concat([date_idx, weekends], axis=1)
-    full_df = pd.merge(date_idx, df, how='left')
+    column = MONTH_COLUMN[month_txt]
+    full_df = pd.merge(date_idx, df_db, how='left')
     full_df[month_txt] = full_df[month_txt].dt.strftime('%d')
     full_df[month_txt] = full_df[month_txt].astype(int)
     # Replace old data from DB with correct one from PSN
-    right = fiori[(fiori.index >= date) & (fiori.index <= end)]
+    right = fiori[(fiori.index >= start) & (fiori.index <= end)]
     right.reset_index(inplace=True)
     if len(right):
         full_df['name'] = right[1]
@@ -171,17 +191,18 @@ def colorize_weekend(dataframe, sheet):
         rg.fill = PATTERN
 
 
-def together(u_name, con, year, fiori):
+def together(df_db, year, fiori):
     """
     Concatenate all dataframe together
-    :option u_name: str
-    :option con:
-    :option year: int
+    :option df_db: DataFrame with all data from current year from db
+    :type df_db: DataFrame
+    :option year: current year
+    :type year: int
     :option fiori: DataFrame with all data from fiori
     :type fiori: DataFrame
     return a list with DataFrame
     """
-    all_df = [newest_month(con, datetime(year, i, 1), u_name, fiori) for i in range(1, 13)]
+    all_df = [newest_month(df_db, year, month, fiori) for month in range(1, 13)]
     return all_df
 
 
@@ -298,7 +319,8 @@ def to_excel(u_name, path, con, psn):
     file_name = f'{l_name}_{f_name}-{date.month}-{date.year}.xlsx'
     file_path = os.path.join(path, file_name)
     header.to_excel(file_path, index=False)
-    all_df = together(u_name, con, year, fiori)
+    df_db = df_year(con, datetime(year, 1, 1), u_name)
+    all_df = together(df_db, year, fiori)
     wb = load_workbook(filename=file_path)
     sheet = wb.active
     concated_df = pd.concat(all_df, axis=1)
