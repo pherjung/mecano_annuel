@@ -13,7 +13,7 @@ from openpyxl.utils.dataframe import dataframe_to_rows
 
 
 
-LEAVES = {'name': ['RT', 'RTV', 'CT', 'CTV', 'CTS', 'K', 'TZT', '?']}
+LEAVES = {'name': ['RT', 'RTV', 'CT', 'CTV', 'CTS', 'K', 'TZT', 'TrP', '?', 'F']}
 DF_LEAVES = pd.DataFrame(LEAVES)
 # Sum start after line 34
 SUM = 34

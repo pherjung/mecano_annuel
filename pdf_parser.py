@@ -85,6 +85,7 @@ def keep_date(text, start_date, end_date):
             line = line.replace('Jour libre temps par', 'TZT')
             line = line.replace("Comp. CTS", 'CTS')
             line = line.replace('Vacances', 'F')
+            line = line.replace('Prime de fidelité', 'TrP')
             line = re.sub(pattern_date, start_date.strftime('%Y-%m-%d'), line)
             line = line.split(' ')
             data = line[:6]
@@ -105,7 +106,7 @@ def convert_to_pd(data):
     :type data: list
     return a DataFrame
     """
-    CODE = ['RT', 'CT', 'TZT', 'CTS', 'K']
+    CODE = ['RT', 'CT', 'TZT', 'CTS', 'K', 'TrP', 'F']
     DAYS = ('Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di')
     df = pd.DataFrame(data)
     # Keep first 2 rows only
