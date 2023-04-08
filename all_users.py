@@ -31,6 +31,7 @@ def annual_view(con, cur):
 
 
 if __name__ == '__main__':
-    con = sqlite3.connection('zeitManagement.db')
+    con = sqlite3.connect('zeitManagement.db')
     cur = con.cursor()
     annual_view(con, cur)
+    con.close()
