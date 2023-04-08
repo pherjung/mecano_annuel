@@ -8,7 +8,7 @@ import PySimpleGUI as sg
 from datetime import datetime, timedelta
 import pandas as pd
 from openpyxl import load_workbook
-from openpyxl.styles import Border, Side, PatternFill
+from openpyxl.styles import Border, Side, PatternFill, Font
 from openpyxl.utils.dataframe import dataframe_to_rows
 
 
@@ -300,11 +300,13 @@ def to_excel(u_name, path, con, psn):
     WHERE u_name='{u_name}'"""
     header = pd.read_sql(query, con)
     header['Généré :'] = date.strftime('%d.%m.%Y')
+    trp_fiori = False
     if psn_filename and psn:
         fiori = pdf_parser.extract_raw_text(psn_filename)
         start_PSN, end_PSN = pdf_parser.date_range(fiori)
         fiori = pdf_parser.keep_date(fiori, start_PSN, end_PSN)
         fiori = pdf_parser.convert_to_pd(fiori)
+        trp_fiori = fiori[fiori['name'] == 'TrP'].size
         date_range = f"Données PSN du {start_PSN.strftime('%d.%m.%Y')} au {end_PSN.strftime('%d.%m.%Y')}"
         end_PSN = end_PSN + timedelta(days=1)
         header['fiori'] = date_range
@@ -320,6 +322,7 @@ def to_excel(u_name, path, con, psn):
     file_path = os.path.join(path, file_name)
     header.to_excel(file_path, index=False)
     df_db = df_year(con, datetime(year, 1, 1), u_name)
+    trp_db = df_db[df_db['name'] == 'TrP'].size
     all_df = together(df_db, year, fiori)
     wb = load_workbook(filename=file_path)
     sheet = wb.active
@@ -352,6 +355,10 @@ def to_excel(u_name, path, con, psn):
 
     add_border(sheet)
     calculate_values(sheet)
+    if trp_db or trp_fiori:
+        sheet['I1'].value = 'Attention TrP affiché comme CT'
+        sheet['I1'].font = Font(bold=True)
+
     wb.save(file_path)
 
 
