@@ -359,6 +359,9 @@ def to_excel(u_name, path, con, psn):
         sheet['I1'].value = 'Attention TrP affiché comme CT'
         sheet['I1'].font = Font(bold=True)
 
+    sheet.page_setup.orientation = sheet.ORIENTATION_LANDSCAPE
+    sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    sheet.page_setup.blackAndWhite = False
     wb.save(file_path)
 
 
