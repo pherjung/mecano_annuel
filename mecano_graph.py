@@ -372,3 +372,5 @@ if __name__ == '__main__':
     values = retrieve_u()
     for i in values:
         to_excel(i, '.', con, True)
+
+    con.close()
