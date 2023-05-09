@@ -306,7 +306,7 @@ def to_excel(u_name, path, con, psn):
         start_PSN, end_PSN = pdf_parser.date_range(fiori)
         fiori = pdf_parser.keep_date(fiori, start_PSN, end_PSN)
         fiori = pdf_parser.convert_to_pd(fiori)
-        trp_fiori = fiori[fiori['name'] == 'TrP'].size
+        trp_fiori = fiori[fiori[1] == 'TrP'].size
         date_range = f"Données PSN du {start_PSN.strftime('%d.%m.%Y')} au {end_PSN.strftime('%d.%m.%Y')}"
         end_PSN = end_PSN + timedelta(days=1)
         header['fiori'] = date_range
