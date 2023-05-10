@@ -124,7 +124,6 @@ def df_year(con, date, u_name):
         WHERE Mecano.u_name = :u_name
             AND Leave.date >= :start_date
             AND Leave.date <= :end_date
-            AND Leave.inserted_at = (SELECT MAX(Leave.inserted_at) FROM Leave)
         """
     params = {'u_name': u_name,
               'start_date': date,
