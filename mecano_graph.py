@@ -285,8 +285,12 @@ def to_excel(u_name, path, con, psn):
     :type PSN: boolean
     """
     date = datetime.now()
+    QUERY = 'SELECT first_name || " " || last_name AS value FROM Mecano WHERE u_name=:user'
     if psn:
-        psn_filename = psn_u_filename(u_name)
+        value = {'user': u_name}
+        full_name = pd.read_sql(QUERY, con, params=value)
+        user = f'{full_name.loc[0].value} - {u_name}'
+        psn_filename = psn_u_filename(user)
     else:
         psn_filename = None
 
