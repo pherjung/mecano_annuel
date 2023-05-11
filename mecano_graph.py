@@ -346,8 +346,10 @@ def to_excel(u_name, path, con, psn):
     # Freeze
     freeze = sheet['A4']
     sheet.freeze_panes = freeze
-    if date.month > 1 and end_PSN.month != date.month or date.month > 1 and end_PSN.month == 1:
-        stripe_past(end_PSN, date, sheet)
+    # Strip past month if necessary
+    if end_PSN.year == date.year:
+        if date.month > 1 and end_PSN.month != date.month or date.month > 1 and end_PSN.month == 1:
+            stripe_past(end_PSN, date, sheet)
 
     for df in all_df:
         colorize_weekend(df, sheet)
