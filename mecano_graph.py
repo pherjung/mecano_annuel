@@ -351,7 +351,7 @@ def to_excel(u_name, path, con, psn):
     freeze = sheet['A4']
     sheet.freeze_panes = freeze
     # Strip past month if necessary
-    if end_PSN.year == date.year:
+    if start_PSN.year == date.year:
         if date.month > 1 and end_PSN.month != date.month or date.month > 1 and end_PSN.month == 1:
             stripe_past(end_PSN, date, sheet)
 
