@@ -315,6 +315,7 @@ def to_excel(u_name, path, con, psn):
         header['fiori'] = date_range
         year = start_PSN.year
     else:
+        start_PSN = date.replace(day=1, month=1)
         end_PSN = date.replace(day=1, month=1)
         fiori = pd.DataFrame()
         year = date.year
