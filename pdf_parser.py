@@ -83,6 +83,7 @@ def keep_date(text, start_date, end_date):
             line = line.replace('Jour de compensation', 'CT')
             line = line.replace('Maladie', 'K')
             line = line.replace('Jour libre temps par', 'TZT')
+            line = line.replace('Jour libre temps part. "80', 'TZT')
             line = line.replace("Comp. CTS", 'CTS')
             line = line.replace('Vacances', 'F')
             line = line.replace('Prime de fidelité', 'TrP')
