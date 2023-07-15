@@ -74,7 +74,9 @@ def retrieve_u():
     Ask user for username
     """
     layout = [
-        [sg.Text('Veuillez insérer le numéro U. Veuillez séparer les valeurs par une ,')],
+        [sg.Text('Veuillez insérer un ou plusieurs numéros U. Veuillez séparer les valeurs par une ,')],
+        [sg.Text('Par exemple : ')],
+        [sg.Text('U231211, U121211')],
         [sg.InputText(focus=True)],
         [sg.Button('Valider')]
     ]
